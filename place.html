@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>My Library — Place</title>
+  <meta name="view-transition" content="same-origin" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="./assets/style.css" />
+  <style>
+    #curtainOverlay{position:fixed;inset:0;z-index:50;pointer-events:none;display:none}
+    #curtainOverlay .curtain{flex:1;background:linear-gradient(135deg,#b71c1c,#880e4f);background-size:200% 200%;box-shadow:inset 0 0 30px rgba(0,0,0,.5)}
+    .curtain-open-left{animation:curtainLeftOpen .6s ease forwards}
+    .curtain-open-right{animation:curtainRightOpen .6s ease forwards}
+    .curtain-close-left{animation:curtainLeftClose .3s ease forwards}
+    .curtain-close-right{animation:curtainRightClose .3s ease forwards}
+    @keyframes curtainLeftOpen{from{transform:translateX(0)}to{transform:translateX(-100%)}}
+    @keyframes curtainRightOpen{from{transform:translateX(0)}to{transform:translateX(100%)}}
+    @keyframes curtainLeftClose{from{transform:translateX(-100%)}to{transform:translateX(0)}}
+    @keyframes curtainRightClose{from{transform:translateX(100%)}to{transform:translateX(0)}}
+    /* hotspots */
+    .hotspot{position:absolute;transform:translate(-50%,-50%);border:1px solid var(--border);background:#fff;border-radius:.5rem;padding:.25rem .5rem;font-size:12px;box-shadow:var(--shadow);cursor:pointer;user-select:none;pointer-events:auto}
+    .hotspot[data-type="shelf"]{background:#fff7ed;border-color:#fed7aa}
+    .hotspot[data-type="table"]{background:#f1f5f9;border-color:#cbd5e1}
+    .hotspot--active{outline:2px solid #22c55e66}
+    .hotspot--design{cursor:grab}
+    .hotspot--design:active{cursor:grabbing}
+    #propsLayer{pointer-events:none}
+    #propsLayer .hotspot{pointer-events:auto}
+  </style>
+</head>
+<body class="min-h-screen text-zinc-900 place">
+  <div id="curtainOverlay" aria-hidden="true"><div class="curtain curtain-left"></div><div class="curtain curtain-right"></div></div>
+
+  <header class="sticky top-0 z-40 bg-white/70 backdrop-blur border-b border-zinc-200">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex items-center gap-3">
+      <a href="index.html" id="backLink" class="px-3 py-1.5 rounded-lg border border-zinc-300 hover:bg-zinc-100">Back to Map</a>
+      <h1 class="text-xl font-semibold">Scene: <span id="placeTitle">—</span></h1>
+      <div class="ml-auto flex items-center gap-2">
+        <button id="toggleSound" class="px-3 py-1.5 rounded-lg border border-zinc-300 hover:bg-zinc-100" aria-pressed="false">Sound: Off</button>
+        <button id="btnAddPoster" class="px-3 py-1.5 rounded-lg border border-zinc-300 hover:bg-zinc-100">Add Poster</button>
+        <input type="file" id="filePoster" accept="image/*" class="hidden"/>
+        <button id="btnAddBook" class="px-3 py-1.5 rounded-lg border border-zinc-300 hover:bg-zinc-100">Add Book</button>
+        <button id="btnDesign" class="px-3 py-1.5 rounded-lg border border-zinc-300 hover:bg-zinc-100">Design Mode: Off</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto grid md:grid-cols-3 gap-6 p-4">
+    <section class="rounded-2xl border border-zinc-200 bg-white md:col-span-2">
+      <div class="p-4 border-b border-zinc-200 flex items-center gap-3">
+        <h2 class="text-lg font-semibold">The Room</h2>
+        <div class="text-sm text-zinc-500" id="placeMood">—</div>
+      </div>
+      <div id="sceneCanvas" class="relative grid md:grid-cols-3 gap-6 p-4">
+        <div id="propsLayer" class="absolute inset-0"></div>
+        <div class="rounded-xl p-4 border scene-wall--cafe">
+          <div class="text-sm font-medium text-zinc-700">Wall Notes</div>
+          <div class="mt-3 grid grid-cols-2 gap-3">
+            <div class="bg-white rounded-lg p-3 border border-zinc-200 rotate-[-1.5deg] relative">
+              <div class="absolute -top-1 -right-1 size-3 bg-red-400 rounded-full"></div>
+              <div class="text-xs text-zinc-500">Quote</div>
+              <div class="mt-1 text-sm" id="wallQuote">“Books are time machines you can dog-ear.”</div>
+            </div>
+            <div class="bg-white rounded-lg p-3 border border-zinc-200 rotate-[1.2deg] relative">
+              <div class="absolute -top-1 -right-1 size-3 bg-sky-400 rounded-full"></div>
+              <div class="text-xs text-zinc-500">Plan</div>
+              <ul class="mt-1 text-sm list-disc list-inside" id="wallPlan"></ul>
+            </div>
+          </div>
+        </div>
+        <div>
+          <div class="rounded-xl p-4 text-white scene-shelf--cafe">
+            <div class="font-medium">Shelf A</div>
+            <div id="shelfA" class="mt-3 grid grid-cols-5 gap-2"></div>
+          </div>
+          <div class="mt-4 rounded-xl p-4 text-white scene-shelf--cafe">
+            <div class="font-medium">Shelf B</div>
+            <div id="shelfB" class="mt-3 grid grid-cols-5 gap-2"></div>
+          </div>
+        </div>
+        <div class="rounded-xl border border-zinc-200 p-4 bg-white">
+          <div class="text-sm font-medium text-zinc-700">Table</div>
+          <div class="mt-3 rounded-xl p-6 scene-table--cafe">
+            <div id="tableSpot" class="w-28 h-40 rounded-md bg-white border border-zinc-300 grid place-items-center text-center cursor-pointer">
+              <div class="px-2">
+                <div class="text-xs text-zinc-500">Featured</div>
+                <div class="font-medium" id="tableBookTitle">—</div>
+                <div class="text-xs text-zinc-500" id="tableBookAuthor"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+    <aside class="rounded-2xl border border-zinc-200 bg-white">
+      <div class="p-4 border-b border-zinc-200 flex items-center gap-3">
+        <h3 class="text-lg font-semibold" id="monthTitle">Month</h3>
+      </div>
+      <div class="p-4 space-y-4 text-sm">
+        <div>
+          <div class="font-medium text-zinc-700">Place</div>
+          <div class="text-zinc-600" id="placeName">—</div>
+        </div>
+        <div>
+          <div class="font-medium text-zinc-700">Books This Month</div>
+          <ul class="divide-y divide-zinc-100 border border-zinc-100 rounded-lg" id="monthBooks"></ul>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- Book Modal -->
+  <div id="bookModal" class="fixed inset-0 hidden z-[70]">
+    <div class="absolute inset-0 bg-black/40"></div>
+    <div class="relative max-w-3xl mx-auto mt-16 z-[71]">
+      <div class="rounded-2xl bg-white border border-zinc-200 overflow-hidden">
+        <div class="flex items-center gap-3 p-4 border-b border-zinc-200">
+          <div class="size-10 rounded-md bg-zinc-900 text-white grid place-items-center font-semibold" id="modalBadge">BK</div>
+          <div>
+            <div class="font-semibold" id="modalTitle">Title</div>
+            <div class="text-sm text-zinc-500" id="modalSub">Author</div>
+          </div>
+          <div class="ml-auto">
+            <button id="closeModal" class="px-3 py-1.5 rounded-lg border border-zinc-300 hover:bg-zinc-100">Close</button>
+          </div>
+        </div>
+        <div class="p-4 grid md:grid-cols-3 gap-6">
+          <div class="md:col-span-2 space-y-3">
+            <div class="text-sm text-zinc-500">Status</div>
+            <div class="flex items-center gap-2" id="modalStatus"></div>
+            <div id="reviewBlock" class="hidden">
+              <div class="text-sm text-zinc-500">Review</div>
+              <div class="prose prose-zinc max-w-none text-[15px]" id="modalReview"></div>
+            </div>
+            <div id="trailerBlock" class="hidden">
+              <div class="text-sm text-zinc-500">AI Trailer</div>
+              <div class="rounded-lg border border-zinc-200 p-3 bg-zinc-50" id="trailerText"></div>
+            </div>
+          </div>
+          <aside class="space-y-3">
+            <div>
+              <div class="text-sm text-zinc-500">Mood & Tags</div>
+              <div id="modalTags" class="mt-1 flex flex-wrap gap-2"></div>
+            </div>
+            <div>
+              <div class="text-sm text-zinc-500">Actions</div>
+              <div class="mt-1 flex gap-2 items-center">
+                <button id="btnGenerateTrailer" class="px-3 py-2 rounded-lg bg-zinc-900 text-white">Generate trailer</button>
+                <button id="btnOpenReview" class="px-3 py-2 rounded-lg border border-zinc-300">Show review</button>
+                <select id="moveToArea" class="border rounded-lg px-2 py-1 ml-2">
+                  <option value="">— move to —</option>
+                </select>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add Book Dialog -->
+  <div id="addBookModal" class="fixed inset-0 hidden z-[70]">
+    <div class="absolute inset-0 bg-black/40"></div>
+    <div class="relative max-w-xl mx-auto mt-16 z-[71]">
+      <form id="addBookForm" class="rounded-2xl bg-white border border-zinc-200 overflow-hidden">
+        <div class="p-4 border-b border-zinc-200 flex items-center justify-between">
+          <div class="font-semibold">Add Book</div>
+          <button type="button" id="closeAddBook" class="px-3 py-1.5 rounded-lg border border-zinc-300 hover:bg-zinc-100">Close</button>
+        </div>
+        <div class="p-4 grid gap-3">
+          <label class="grid gap-1"><span class="text-sm text-zinc-600">Title</span><input name="title" required class="border rounded-lg px-3 py-2" /></label>
+          <label class="grid gap-1"><span class="text-sm text-zinc-600">Author</span><input name="author" required class="border rounded-lg px-3 py-2" /></label>
+          <label class="grid gap-1"><span class="text-sm text-zinc-600">Genre</span><input name="genre" required class="border rounded-lg px-3 py-2" /></label>
+          <label class="grid gap-1"><span class="text-sm text-zinc-600">Mood tags (comma separated)</span><input name="mood" placeholder="cozy, rainy" class="border rounded-lg px-3 py-2" /></label>
+          <label class="grid gap-1"><span class="text-sm text-zinc-600">Status</span>
+            <select name="status" class="border rounded-lg px-3 py-2"><option value="to-read">To-read</option><option value="read">Read</option></select>
+          </label>
+          <div class="grid grid-cols-2 gap-3">
+            <label class="grid gap-1"><span class="text-sm text-zinc-600">Rating (if read)</span><input name="rating" type="number" min="0" max="5" step="1" class="border rounded-lg px-3 py-2" /></label>
+            <label class="grid gap-1"><span class="text-sm text-zinc-600">Month ID</span><input name="month" class="border rounded-lg px-3 py-2" placeholder="2025-08" /></label>
+          </div>
+          <label class="grid gap-1"><span class="text-sm text-zinc-600">Review (optional)</span><textarea name="review" rows="3" class="border rounded-lg px-3 py-2"></textarea></label>
+          <button class="mt-2 px-3 py-2 rounded-lg bg-zinc-900 text-white" type="submit">Add</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="./assets/data.js"></script>
+  <script>
+    // Parse query
+    const qp=new URLSearchParams(location.search); const placeId=qp.get('place');
+    const place=PLACES[placeId]; if(!place){ location.replace('index.html'); }
+    const month = MONTHS.find(m=>m.placeId===placeId) || MONTHS[0];
+
+    // Ensure default areas exist
+    place.areas = place.areas || [
+      { id:'shelfA', type:'shelf', label:'Shelf A', x:52, y:34 },
+      { id:'shelfB', type:'shelf', label:'Shelf B', x:52, y:62 },
+      { id:'table',  type:'table', label:'Table',  x:78, y:40 }
+    ];
+
+    function applyTheme(){ const scene=place.scene||'cafe'; const wall=document.querySelector('.scene-wall--cafe'); const shelves=document.querySelectorAll('.scene-shelf--cafe'); const table=document.querySelector('.scene-table--cafe'); wall.className=`rounded-xl p-4 border scene-wall--${scene}`; shelves.forEach(el=> el.className=`rounded-xl p-4 text-white scene-shelf--${scene}`); table.className=`mt-3 rounded-xl p-6 scene-table--${scene}`; const base=getComputedStyle(document.documentElement).getPropertyValue('--scene-bg')||''; document.body.style.setProperty('--scene-bg', place.bg?`url(${place.bg}), ${base}`:base); }
+
+    document.getElementById('placeTitle').textContent=place.label; document.getElementById('placeName').textContent=place.label; document.getElementById('monthTitle').textContent=month.label; document.getElementById('placeMood').textContent=month.mood; applyTheme();
+
+    let currentBook=null;
+    function openBook(id){ currentBook=BOOKS[id]; if(!currentBook) return; const m=document.getElementById('bookModal'); m.classList.remove('hidden'); document.getElementById('modalBadge').textContent=currentBook.title[0]; document.getElementById('modalTitle').textContent=currentBook.title; document.getElementById('modalSub').textContent=`${currentBook.author} • ${currentBook.genre}`; const statusWrap=document.getElementById('modalStatus'); statusWrap.innerHTML=''; const s=document.createElement('span'); s.className=`text-xs px-2 py-0.5 rounded-full ${currentBook.status==='read'?'bg-emerald-100 text-emerald-700':'bg-amber-100 text-amber-700'}`; s.textContent=currentBook.status==='read'?`Read ${currentBook.rating?`★${currentBook.rating}`:''}`:'To-read'; statusWrap.appendChild(s); const tags=document.getElementById('modalTags'); tags.innerHTML=''; (currentBook.mood||[]).concat([currentBook.genre]).filter(Boolean).forEach(t=>{ const pill=document.createElement('span'); pill.className='text-xs px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-700'; pill.textContent=t; tags.appendChild(pill); }); document.getElementById('reviewBlock').classList.toggle('hidden', currentBook.status!=='read'); document.getElementById('modalReview').textContent=currentBook.review||''; document.getElementById('trailerBlock').classList.add('hidden');
+      // populate move-to-area
+      const sel=document.getElementById('moveToArea'); sel.innerHTML='<option value="">— move to —</option>'; (place.areas||[]).forEach(a=>{ const opt=document.createElement('option'); opt.value=a.id; opt.textContent=a.label||a.id; if(BOOKS[id].areaId===a.id) opt.selected=true; sel.appendChild(opt); }); sel.onchange=()=>{ BOOKS[id].areaId = sel.value || undefined; if(activeArea) selectArea(activeArea); try{ const snap={BOOKS,MONTHS,PLACES,EXHIBITIONS}; localStorage.setItem('library-data', JSON.stringify(snap)); }catch(_){} };
+    }
+    function closeBook(){ document.getElementById('bookModal').classList.add('hidden'); }
+    document.getElementById('closeModal').onclick=closeBook;
+    document.getElementById('btnGenerateTrailer').onclick=()=>{ if(!currentBook) return; const beats=[`A ${currentBook.genre.toLowerCase()} tale set against ${(currentBook.mood?.[0]||'a shifting mood')}.`,`Two pages in and the air shivers—choices echo forward and back.`,`As the world tilts, ${currentBook.title} asks: what would you risk to rewrite a single moment?`,`Coming soon to your nightstand.`]; if(currentBook.status==='read'&&currentBook.rating){ beats.splice(3,0,`Critically acclaimed: ★${currentBook.rating}/5.`);} document.getElementById('trailerText').textContent=beats.join(' '); document.getElementById('trailerBlock').classList.remove('hidden'); };
+    document.getElementById('btnOpenReview').onclick=()=>{ if(!currentBook) return; document.getElementById('reviewBlock').classList.remove('hidden'); };
+
+    function renderShelf(sel, ids){ const wrap=document.querySelector(sel); wrap.innerHTML=''; ids.forEach(id=>{ const b=BOOKS[id]; if(!b) return; const card=document.createElement('button'); card.type='button'; card.className='w-20 h-32 rounded-md bg-white/90 border border-zinc-300 grid cursor-pointer'; card.style.transform=`rotate(${(Math.random()*4-2).toFixed(1)}deg)`; card.innerHTML=`<div class="p-2 flex flex-col overflow-hidden"><div class="text-[10px] text-zinc-500">${b.author.split(' ').slice(-1)[0]}</div><div class="font-semibold leading-tight text-xs line-clamp-3">${b.title}</div><div class="mt-auto text-[10px] text-zinc-500">${(b.mood||[])[0]||''}</div></div>`; card.addEventListener('click',()=>openBook(id)); wrap.appendChild(card); }); }
+    const ids=month.books.slice(); const mid=Math.ceil(ids.length/2); renderShelf('#shelfA', ids.slice(0,mid)); renderShelf('#shelfB', ids.slice(mid)); const f=BOOKS[month.feature]; document.getElementById('tableBookTitle').textContent=f?.title||'—'; document.getElementById('tableBookAuthor').textContent=f?f.author:'';
+
+    // Month list (refillable)
+    function fillMonthList(list){ const ul=document.getElementById('monthBooks'); ul.innerHTML=''; list.forEach(id=>{ const b=BOOKS[id]; const li=document.createElement('li'); li.className='p-2 flex items-center gap-3'; li.innerHTML=`<div class="size-7 rounded-md bg-zinc-900 text-white grid place-items-center text-xs font-semibold">${b.title[0]}</div><div><div class="font-medium">${b.title}</div><div class="text-xs text-zinc-500">${b.author} • ${b.genre}</div></div>`; ul.appendChild(li); }); }
+    fillMonthList(month.books);
+
+    // Props
+    function renderProps(){ const layer=document.getElementById('propsLayer'); layer.innerHTML=''; (place.props||[]).forEach(p=>{ const node=document.createElement('div'); node.className='prop'; node.style.left=(p.x||50)+'%'; node.style.top=(p.y||50)+'%'; node.style.position='absolute'; node.style.transform='translate(-50%, -50%)'; if(p.type==='poster'&&p.img){ node.innerHTML=`<img src="${p.img}" alt="poster">`; } else { node.innerHTML = `<div class="px-2 py-1 rounded bg-zinc-900/80 text-white text-xs">${p.label||'prop'}</div>`;} layer.appendChild(node); }); }
+    renderProps();
+
+    // Hotspots (areas) on propsLayer
+    function renderAreas(){ const layer=document.getElementById('propsLayer'); (place.areas||[]).forEach(a=>{ const el=document.createElement('div'); el.className='hotspot'; el.dataset.id=a.id; el.dataset.type=a.type; el.style.left=(a.x||50)+'%'; el.style.top=(a.y||50)+'%'; el.textContent=a.label||a.id; el.addEventListener('click',()=>selectArea(a.id)); layer.appendChild(el); }); }
+    renderAreas();
+
+    let activeArea=null; function selectArea(areaId){ activeArea=areaId; document.querySelectorAll('.hotspot').forEach(n=> n.classList.toggle('hotspot--active', n.dataset.id===areaId)); const pool=month.books.filter(id=>{ const b=BOOKS[id]; return !areaId ? true : (b.areaId===areaId); }); fillMonthList(pool.length?pool:month.books); }
+
+    // Design mode (drag hotspots)
+    let designOn=false; const btnDesign=document.getElementById('btnDesign'); btnDesign.onclick=()=>toggleDesign();
+    function toggleDesign(){ designOn=!designOn; btnDesign.textContent=`Design Mode: ${designOn?'On':'Off'}`; document.querySelectorAll('.hotspot').forEach(h=>{ h.classList.toggle('hotspot--design',designOn); h.onmousedown = designOn ? startDrag : null; }); }
+    let dragEl=null; function startDrag(e){ if(!designOn) return; dragEl=e.currentTarget; const onMove=(ev)=>{ const rect=document.getElementById('sceneCanvas').getBoundingClientRect(); const xPct=((ev.clientX-rect.left)/rect.width)*100; const yPct=((ev.clientY-rect.top)/rect.height)*100; dragEl.style.left=Math.max(0,Math.min(100,xPct))+'%'; dragEl.style.top=Math.max(0,Math.min(100,yPct))+'%'; }; const onUp=()=>{ document.removeEventListener('mousemove',onMove); document.removeEventListener('mouseup',onUp); const id=dragEl.dataset.id; const a=(place.areas||[]).find(x=>x.id===id); if(a){ a.x=parseFloat(dragEl.style.left); a.y=parseFloat(dragEl.style.top); try{ const snap={BOOKS,MONTHS,PLACES,EXHIBITIONS}; localStorage.setItem('library-data', JSON.stringify(snap)); }catch(_){} } dragEl=null; }; document.addEventListener('mousemove',onMove); document.addEventListener('mouseup',onUp); }
+
+    // Poster upload
+    document.getElementById('btnAddPoster').onclick=()=> document.getElementById('filePoster').click();
+    document.getElementById('filePoster').addEventListener('change', async (e)=>{ const f=e.target.files?.[0]; if(!f) return; const data=await new Promise((res,rej)=>{ const r=new FileReader(); r.onload=()=>res(r.result); r.onerror=rej; r.readAsDataURL(f); }); place.props=place.props||[]; place.props.push({type:'poster', img:data, x:72, y:28}); renderProps(); e.target.value=''; });
+
+    // Add Book (localStorage persistence)
+    const LS_KEY='library-data'; function saveData(){ const snapshot={BOOKS, MONTHS, PLACES, EXHIBITIONS}; try{ localStorage.setItem(LS_KEY, JSON.stringify(snapshot)); }catch(_){} }
+    (function loadFromLocal(){ try{ const raw=localStorage.getItem(LS_KEY); if(!raw) return; const obj=JSON.parse(raw); if(obj && obj.BOOKS && obj.MONTHS && obj.PLACES){ Object.assign(BOOKS,obj.BOOKS); MONTHS.splice(0,MONTHS.length,...(obj.MONTHS||MONTHS)); Object.assign(PLACES,obj.PLACES); if(obj.EXHIBITIONS) EXHIBITIONS.splice(0,EXHIBITIONS.length,...obj.EXHIBITIONS);} }catch(_){} })();
+
+    const addBtn=document.getElementById('btnAddBook'); const addModal=document.getElementById('addBookModal'); const closeAdd=document.getElementById('closeAddBook'); const addForm=document.getElementById('addBookForm'); addBtn.onclick=()=> addModal.classList.remove('hidden'); closeAdd.onclick=()=> addModal.classList.add('hidden'); addForm.addEventListener('submit',(e)=>{ e.preventDefault(); const fd=new FormData(addForm); const title=(fd.get('title')||'').toString().trim(); const author=(fd.get('author')||'').toString().trim(); const genre=(fd.get('genre')||'').toString().trim(); const mood=(fd.get('mood')||'').toString().split(',').map(s=>s.trim()).filter(Boolean); const status=(fd.get('status')||'to-read').toString(); const rating=parseInt(fd.get('rating')||'',10)||undefined; const monthId=(fd.get('month')||'').toString().trim() || (MONTHS.find(m=>m.placeId===placeId)?.id||''); const review=(fd.get('review')||'').toString(); if(!title||!author||!genre){ alert('Title, author, and genre are required.'); return; } const id='bk'+Math.random().toString(36).slice(2,7); BOOKS[id]={id,title,author,genre,mood,status,rating,review,month:monthId}; let m=MONTHS.find(m=>m.id===monthId) || MONTHS.find(m=>m.placeId===placeId); if(!m){ m={id:monthId||new Date().toISOString().slice(0,7), label:(monthId||new Date().toISOString().slice(0,7)).replace('-',' '), placeId:placeId, placeName:place.label, mood:'', plan:[], feature:id, books:[]}; MONTHS.unshift(m); } if(!m.books.includes(id)) m.books.push(id); if(!m.feature) m.feature=id; const ids=m.books.slice(); const mid=Math.ceil(ids.length/2); renderShelf('#shelfA',ids.slice(0,mid)); renderShelf('#shelfB',ids.slice(mid)); fillMonthList(m.books); const f=BOOKS[m.feature]; document.getElementById('tableBookTitle').textContent=f?.title||'—'; document.getElementById('tableBookAuthor').textContent=f?f.author:''; saveData(); addModal.classList.add('hidden'); addForm.reset(); });
+
+    // Soundscape
+    let _audio=null,_soundOn=false; const soundBtn=document.getElementById('toggleSound'); if(place.sound){ _audio=new Audio(place.sound); _audio.loop=true; _audio.volume=.35; } soundBtn.onclick=()=>{ _soundOn=!_soundOn; soundBtn.setAttribute('aria-pressed', String(_soundOn)); soundBtn.textContent=`Sound: ${_soundOn?'On':'Off'}`; if(_audio){ _soundOn?_audio.play():_audio.pause(); } };
+
+    // Curtain behavior
+    window.addEventListener('DOMContentLoaded', ()=>{ const shouldOpen=sessionStorage.getItem('curtainOpen')==='1'; if(!shouldOpen) return; const overlay=document.getElementById('curtainOverlay'); const L=overlay.querySelector('.curtain-left'); const R=overlay.querySelector('.curtain-right'); overlay.style.display='flex'; L.classList.add('curtain-open-left'); R.classList.add('curtain-open-right'); setTimeout(()=>{ overlay.style.display='none'; L.classList.remove('curtain-open-left'); R.classList.remove('curtain-open-right'); sessionStorage.removeItem('curtainOpen'); }, 650); });
+    document.getElementById('backLink').addEventListener('click', function(e){ e.preventDefault(); const href=this.href; const overlay=document.getElementById('curtainOverlay'); const L=overlay.querySelector('.curtain-left'); const R=overlay.querySelector('.curtain-right'); overlay.style.display='flex'; L.classList.add('curtain-close-left'); R.classList.add('curtain-close-right'); setTimeout(()=>{ window.location.href=href; }, 300); });
+  </script>
+</body>
+</html>
+

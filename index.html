@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>My Library — Map</title>
+    <meta name="view-transition" content="same-origin" />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="./assets/style.css" />
+    <style>
+        /* Present but unused on index for consistency */
+        #curtainOverlay {
+            position: fixed;
+            inset: 0;
+            z-index: 50;
+            pointer-events: none;
+            display: none
+        }
+
+        #curtainOverlay .curtain {
+            flex: 1;
+            background: linear-gradient(135deg, #b71c1c, #880e4f);
+            background-size: 200% 200%;
+            box-shadow: inset 0 0 30px rgba(0, 0, 0, .5)
+        }
+
+        /* Hover/jitter fix + current-month marker styles (override if style.css is older) */
+        .marker {
+            will-change: transform, box-shadow;
+            position: absolute;
+            transform: translate(-50%, -50%) translateZ(0);
+            transition: transform .12s ease, box-shadow .12s ease
+        }
+
+        .marker:hover {
+            transform: translate(-50%, -50%) scale(1.03);
+            box-shadow: 0 8px 16px rgba(0, 0, 0, .15)
+        }
+
+        .marker::after {
+            content: "";
+            position: absolute;
+            inset: -6px
+        }
+
+        .marker--current {
+            box-shadow: 0 0 0 2px #f59e0b33, 0 0 0 6px #f59e0b1a;
+            font-weight: 600
+        }
+    </style>
+</head>
+
+<body class="min-h-screen bg-zinc-50 text-zinc-900">
+    <div id="curtainOverlay" aria-hidden="true">
+        <div class="curtain curtain-left"></div>
+        <div class="curtain curtain-right"></div>
+    </div>
+
+    <header class="sticky top-0 z-40 bg-white/70 backdrop-blur border-b border-zinc-200">
+        <div class="max-w-7xl mx-auto px-4 py-3 flex items-center gap-3">
+            <div class="size-9 rounded-xl bg-black text-white grid place-items-center font-semibold">LIB</div>
+            <h1 class="text-xl font-semibold">My Library — Map</h1>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto grid md:grid-cols-3 gap-6 p-4">
+        <section class="md:col-span-2 rounded-2xl border border-zinc-200 bg-white">
+            <div class="p-4 border-b border-zinc-200 flex items-center gap-3">
+                <h2 class="text-lg font-semibold">City Map</h2>
+                <p class="text-sm text-zinc-500" id="mapSubtitle">Where I'm reading</p>
+            </div>
+            <div class="p-4">
+                <div class="map-grid relative rounded-xl border border-zinc-200 h-[420px] overflow-hidden"
+                    id="mapCanvas">
+                    <svg viewBox="0 0 100 60" class="absolute inset-0 w-full h-full" aria-hidden="true">
+                        <path d="M5 10 H95" stroke="#d1d5db" stroke-width="1" />
+                        <path d="M5 30 H95" stroke="#d1d5db" stroke-width="1" />
+                        <path d="M5 50 H95" stroke="#d1d5db" stroke-width="1" />
+                        <rect x="10" y="14" width="24" height="14" fill="#e2e8f0" rx="2" />
+                        <rect x="40" y="6" width="26" height="18" fill="#e2e8f0" rx="2" />
+                        <rect x="70" y="22" width="20" height="26" fill="#e2e8f0" rx="2" />
+                        <rect x="16" y="38" width="20" height="16" fill="#e2e8f0" rx="2" />
+                        <rect x="50" y="40" width="28" height="14" fill="#e2e8f0" rx="2" />
+                    </svg>
+                    <div id="markers" class="absolute inset-0"></div>
+                </div>
+            </div>
+        </section>
+        <aside class="rounded-2xl border border-zinc-200 bg-white">
+            <div class="p-4 border-b border-zinc-200 flex items-center gap-3">
+                <h3 class="text-lg font-semibold">Timeline</h3>
+            </div>
+            <div class="p-4" id="timeline"></div>
+        </aside>
+    </main>
+
+    <script src="./assets/data.js"></script>
+    <script>
+        function navWithCurtain(e) { e.preventDefault(); sessionStorage.setItem('curtainOpen', '1'); window.location.href = this.href; }
+
+        const t = document.getElementById('timeline');
+        function renderTimeline() { t.innerHTML = ''; MONTHS.forEach(m => { const a = document.createElement('a'); a.href = `place.html?place=${encodeURIComponent(m.placeId)}`; a.className = 'block px-3 py-1.5 my-1 rounded-lg border border-zinc-300 hover:bg-zinc-50'; a.textContent = m.label; a.addEventListener('click', navWithCurtain); t.appendChild(a); }); }
+
+        function renderMarkers() {
+            const box = document.getElementById('markers'); box.innerHTML = '';
+            Object.entries(PLACES).forEach(([id, p]) => { const a = document.createElement('a'); a.href = `place.html?place=${encodeURIComponent(id)}`; a.dataset.place = id; a.className = 'marker px-2 py-1 rounded-lg shadow border bg-white border-zinc-300'; a.style.left = p.x + '%'; a.style.top = p.y + '%'; a.textContent = p.label; a.title = 'Enter ' + p.label; a.addEventListener('click', navWithCurtain); box.appendChild(a); });
+        }
+
+        function highlightCurrentMonth() {
+            const todayId = new Date().toISOString().slice(0, 7);
+            const current = MONTHS.find(m => m.id === todayId) || MONTHS[0];
+            if (!current) return;
+            const marker = document.querySelector(`[data-place="${current.placeId}"]`);
+            if (marker) { marker.classList.add('marker--current'); const badge = document.createElement('span'); badge.className = 'inline-block ml-2 text-[10px] px-1.5 py-[2px] rounded-full bg-amber-100 text-amber-800 border border-amber-200'; badge.textContent = current.label.split(' ')[0]; marker.appendChild(badge); }
+            [...document.querySelectorAll('#timeline a')].forEach(a => { if (a.textContent.trim() === current.label) { a.classList.add('ring-2', 'ring-amber-400', 'bg-amber-50'); } });
+        }
+
+        renderTimeline(); renderMarkers(); highlightCurrentMonth();
+    </script>
+</body>
+
+</html>
